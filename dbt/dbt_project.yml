@@ -1,0 +1,14 @@
+name: specstream
+version: "1.0.0"
+config-version: 2
+profile: specstream
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+
+models:
+  specstream:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

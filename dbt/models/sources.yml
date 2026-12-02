@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: specstream_rows
+        description: "One row per SpecStream list row: page, row_id (hash of the values), payload (the row as JSON), loaded_at."

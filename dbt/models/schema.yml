@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: stg_specstream_grants
+    columns:
+      - name: row_id
+        data_tests: [not_null, unique]
+  - name: stg_specstream_funders
+    columns:
+      - name: row_id
+        data_tests: [not_null, unique]
+  - name: stg_specstream_research_awards
+    columns:
+      - name: row_id
+        data_tests: [not_null, unique]
+  - name: fct_grant_deadlines
+    columns:
+      - name: opportunity_number
+        data_tests: [not_null, unique]
