@@ -7,7 +7,7 @@ Tested end to end on December 2, 2026: Airflow 3.4.0 ran the DAG against Postgre
 ```
 dags/specstream_ready_lists.py     Airflow 2 and 3: create table, fetch each list (mapped), load with ON CONFLICT DO NOTHING
 specstream_ingest/                 the fetch, standard library only, runs without Airflow
-dbt/models/staging/                stg_specstream_grants, stg_specstream_funders, stg_specstream_research_awards
+dbt/models/staging/                stg_specstream_grants, stg_specstream_funders, stg_specstream_nonprofits
 dbt/models/marts/                  fct_grant_deadlines: one row per open opportunity, newest load wins
 dbt/macros/json_text.sql           json_text, safe_number, safe_date for Postgres, BigQuery and Snowflake
 ```
@@ -34,10 +34,10 @@ export AIRFLOW_CONN_SPECSTREAM_WAREHOUSE=postgresql://user:password@host:5432/wa
 airflow dags test specstream_ready_lists 2026-12-02
 ```
 
-Each run creates `raw.specstream_rows (page, row_id, payload jsonb, loaded_at)` if missing, fetches every list in `LISTS` in parallel and appends the rows it does not hold. Change `LISTS` to any of the lists at [specstream.ai/data](https://specstream.ai/data):
+Each run creates `raw.specstream_rows (page, row_id, payload jsonb, loaded_at)` if missing, fetches every list in `LISTS` in parallel and appends the rows it does not hold. Change `LISTS` to any dated list at [specstream.ai/data](https://specstream.ai/data). The 90 day window reaches back past a source that updates monthly or quarterly, such as foundation returns, and repeat rows cost nothing:
 
 ```python
-LISTS = ["/data/grants", "/data/funders/cause/education", "/data/research-funding/topic/clinical-research"]
+LISTS = ["/data/grants", "/data/funders/cause/education", "/data/nonprofits/category/health-care/texas"]
 ```
 
 To take real rows instead of the free sample, set Airflow Variables, the key in your secrets backend:
@@ -46,13 +46,13 @@ To take real rows instead of the free sample, set Airflow Variables, the key in 
 |---|---|
 | `SPECSTREAM_API_KEY` | from Agents & API at [specstream.ai/workspace](https://specstream.ai/workspace) |
 | `SPECSTREAM_MAX_CENTS` | the most each list may cost per run, such as `500` |
-| `SPECSTREAM_SINCE_DAYS` | how many days back each run reads, `7` by default |
+| `SPECSTREAM_SINCE_DAYS` | how many days back each run reads, `90` by default |
 
 Each run reads the rows dated in that window. A row costs 5¢ the first time your account takes it and comes again free after, so overlapping windows and task retries never pay twice, and `ON CONFLICT DO NOTHING` keeps one copy. A new account gets $2 of credit with no card.
 
 ## A monitor on any list
 
-Scheduled daily, the DAG is a monitor: every new grant opportunity, newly ruled nonprofit, new foundation filing or new research award lands in your warehouse the day it appears in the source, and each one is charged once. Point `LISTS` at the slice you watch, such as `/data/grants/eligible/nonprofits-501-c-3/closing-30-days`, and alert on new `row_id`s. For signals SpecStream watches on the live web, such as funding rounds, layoffs and new executives, see [specstream.ai/signals](https://specstream.ai/signals).
+Scheduled daily, the DAG is a monitor: each run picks up the rows its sources added since the last one, on each source's own schedule. Grants.gov opportunities arrive daily, newly ruled nonprofits as the IRS updates its master file, and new Form 990-PF returns as the IRS publishes them. Each row is charged once. Point `LISTS` at the slice you watch, such as `/data/grants/eligible/nonprofits-501-c-3/closing-30-days`, and alert on new `row_id`s. For signals SpecStream watches on the live web, such as funding rounds, layoffs and new executives, see [specstream.ai/signals](https://specstream.ai/signals).
 
 ## dbt
 
@@ -94,7 +94,7 @@ order by closes_on;
 * Every ready list: [specstream.ai/data](https://specstream.ai/data)
 * Federal grants: [specstream.ai/data/grants](https://specstream.ai/data/grants)
 * Foundation funders: [specstream.ai/data/funders](https://specstream.ai/data/funders)
-* Research awards: [specstream.ai/data/research-funding](https://specstream.ai/data/research-funding)
+* Nonprofits: [specstream.ai/data/nonprofits](https://specstream.ai/data/nonprofits)
 * Prices: [specstream.ai/pricing](https://specstream.ai/pricing)
 
 ## License

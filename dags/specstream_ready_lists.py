@@ -2,14 +2,14 @@
 
 Each list in LISTS is fetched and appended to raw.specstream_rows (page, row_id, payload, loaded_at), skipping rows
 the table holds. With no key, or SPECSTREAM_MAX_CENTS at 0, each run loads the list's 10 newest rows for free. With a
-key and a budget, each run reads the rows dated in the last SPECSTREAM_SINCE_DAYS days (7 by default): a row your key
+key and a budget, each run reads the rows dated in the last SPECSTREAM_SINCE_DAYS days (90 by default): a row your key
 has not had costs 5 cents, a row it had comes again free, so a retry or an overlapping window never pays twice and
 ON CONFLICT keeps one copy.
 
 Airflow Variables (or environment variables of the same name):
     SPECSTREAM_API_KEY       Agents & API at https://specstream.ai/workspace (keep it in a secrets backend)
     SPECSTREAM_MAX_CENTS     the most each list may cost per run; 0 loads the free sample
-    SPECSTREAM_SINCE_DAYS    how many days back each run reads (default 7)
+    SPECSTREAM_SINCE_DAYS    how many days back each run reads (default 90)
 Connection:
     specstream_warehouse     a Postgres connection (AIRFLOW_CONN_SPECSTREAM_WAREHOUSE=postgresql://...)
 """
@@ -30,7 +30,9 @@ except ImportError:  # Airflow 2
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from specstream_ingest import fetch_rows, records  # noqa: E402
 
-LISTS = ["/data/grants", "/data/funders/cause/education", "/data/research-funding/topic/clinical-research"]
+# Lists with a date column (grants by Posted, funders by Latest filing, nonprofits by Ruling month); an undated
+# list, such as /data/research-funding, sells whole from its page and gives only its free sample here.
+LISTS = ["/data/grants", "/data/funders/cause/education", "/data/nonprofits/category/health-care/texas"]
 CONN_ID = "specstream_warehouse"
 
 DDL = """
@@ -70,7 +72,7 @@ def specstream_ready_lists():
 
     @task(retries=2)
     def fetch(page: str) -> list[list[str]]:
-        since = (date.today() - timedelta(days=int(_setting("SPECSTREAM_SINCE_DAYS", "7")))).isoformat()
+        since = (date.today() - timedelta(days=int(_setting("SPECSTREAM_SINCE_DAYS", "90")))).isoformat()
         rows = fetch_rows(
             page,
             max_cents=int(_setting("SPECSTREAM_MAX_CENTS", "0")),

@@ -9,7 +9,7 @@ models:
     columns:
       - name: row_id
         data_tests: [not_null, unique]
-  - name: stg_specstream_research_awards
+  - name: stg_specstream_nonprofits
     columns:
       - name: row_id
         data_tests: [not_null, unique]
